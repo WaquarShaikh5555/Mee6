@@ -1,5 +1,10 @@
 {
   "_comment": "What the in-app update prompt says, keyed by version. Keep each list to three short lines: this is read on a phone, standing up.",
+  "0.15.1": [
+    "Merge, split, delete and rearrange now keep every page's text and pictures. Pages were being copied without the fonts and images they draw with.",
+    "A merge of a big file no longer runs the phone out of memory — the pages are written as they are copied.",
+    "If the phone cleared a file's copy, the app says so and asks you to choose it again, instead of calling the file broken."
+  ],
   "0.15.0": [
     "Delete your account, inside the app: Settings, Account, and the account is gone — with what it kept spelled out first.",
     "The privacy page now names Google's ad SDK, what it receives, and what is never collected.",

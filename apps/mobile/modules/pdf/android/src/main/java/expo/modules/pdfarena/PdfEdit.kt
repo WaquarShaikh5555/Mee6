@@ -30,23 +30,41 @@ object PdfEdit {
       throw PdfOpen.PdfFailure("Merge needs at least two documents.", PdfOpen.PdfFailure.Kind.OTHER)
     }
 
-    val target = PDDocument()
+    val target = PdfPages.newDocument(context)
+    // One cloner for the whole merge: without its cache, a font or a photo
+    // shared by forty pages is copied forty times.
+    val cloner = PdfPages.Cloner(target)
     var total = 0
     val unreadable = mutableListOf<String>()
 
     try {
       for (uri in request.inputUris) {
         val (file, temporary) = PdfFiles.materialize(context, android.net.Uri.parse(uri))
+        val before = total
         try {
           PdfOpen.withDocument(file, request.password) { source ->
             for (index in 0 until source.numberOfPages) {
-              target.importPage(source.getPage(index))
+              PdfPages.copy(target, source, index, cloner)
               total += 1
             }
           }
         } catch (error: PdfOpen.PdfFailure) {
-          // One unreadable file should not discard the rest; say which one.
-          unreadable.add(PdfFiles.displayName(context, android.net.Uri.parse(uri)))
+          // One unreadable file must not discard the rest of the merge, but the
+          // half of it that made it in must not stay either: take its pages
+          // back out and say which file was skipped and why.
+          while (target.numberOfPages > before) {
+            target.pages.remove(target.numberOfPages - 1)
+          }
+          total = before
+
+          val name = PdfFiles.displayName(context, android.net.Uri.parse(uri))
+          unreadable.add(
+            if (error.kind == PdfOpen.PdfFailure.Kind.PASSWORD) {
+              "$name — it is locked and needs its own password."
+            } else {
+              "$name — it could not be read."
+            },
+          )
         } finally {
           if (temporary) PdfFiles.deleteQuietly(file)
         }
@@ -65,7 +83,7 @@ object PdfEdit {
         output,
         total,
         "$total pages from ${request.inputUris.size - unreadable.size} documents",
-        unreadable.map { "Skipped “$it” — it could not be read." },
+        unreadable.map { "Skipped “$it”" },
       )
     } finally {
       target.close()
@@ -82,9 +100,10 @@ object PdfEdit {
       val chosen = PdfEngine.pages(request.option("pages", "all"), count)
 
       if (!separate) {
-        val target = PDDocument()
+        val target = PdfPages.newDocument(context)
+        val cloner = PdfPages.Cloner(target)
         try {
-          chosen.forEach { target.importPage(source.getPage(it - 1)) }
+          chosen.forEach { PdfPages.copy(target, source, it - 1, cloner) }
           PdfEngine.stamp(target)
           val output = PdfFiles.save(target, PdfEngine.output(context, request))
           PdfEngine.outcome(output, chosen.size, "${chosen.size} pages extracted")
@@ -94,9 +113,9 @@ object PdfEdit {
       } else {
         val output = PdfFiles.zip(PdfEngine.output(context, request)) { zip ->
           chosen.forEach { pageNumber ->
-            val single = PDDocument()
+            val single = PdfPages.newDocument(context)
             try {
-              single.importPage(source.getPage(pageNumber - 1))
+              PdfPages.copy(single, source, pageNumber - 1, PdfPages.Cloner(single))
               PdfEngine.stamp(single)
               PdfFiles.putEntry(zip, "page-$pageNumber.pdf") { stream -> single.save(stream) }
             } finally {
@@ -135,9 +154,10 @@ object PdfEdit {
         )
       }
 
-      val target = PDDocument()
+      val target = PdfPages.newDocument(context)
+      val cloner = PdfPages.Cloner(target)
       try {
-        kept.forEach { target.importPage(source.getPage(it - 1)) }
+        kept.forEach { PdfPages.copy(target, source, it - 1, cloner) }
         PdfEngine.stamp(target)
         val output = PdfFiles.save(target, PdfEngine.output(context, request))
         PdfEngine.outcome(
@@ -168,9 +188,10 @@ object PdfEdit {
         )
       }
 
-      val target = PDDocument()
+      val target = PdfPages.newDocument(context)
+      val cloner = PdfPages.Cloner(target)
       try {
-        order.forEach { target.importPage(source.getPage(it - 1)) }
+        order.forEach { PdfPages.copy(target, source, it - 1, cloner) }
         PdfEngine.stamp(target)
         val output = PdfFiles.save(target, PdfEngine.output(context, request))
         val dropped = count - order.size

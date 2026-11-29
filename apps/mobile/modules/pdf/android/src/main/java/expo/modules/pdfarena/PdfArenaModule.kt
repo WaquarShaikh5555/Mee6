@@ -52,6 +52,9 @@ class PdfArenaModule : Module() {
     if (libraryReady) return
     PDFBoxResourceLoader.init(ctx)
     PdfFiles.pruneCache(ctx)
+    // Everything opened from here on can spill to this folder instead of
+    // holding a whole document in the heap.
+    PdfOpen.scratchDir = PdfFiles.cacheDir(ctx)
     libraryReady = true
   }
 

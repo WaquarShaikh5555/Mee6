@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import java.io.File
 
@@ -19,16 +20,49 @@ import java.io.File
  */
 object PdfOpen {
 
+  /**
+   * Where the objects spilled out of the heap are written.
+   *
+   * Set by `PdfArenaModule` from the app's cache directory. It has to be the
+   * app's own storage: nothing here needs a permission, and the system clears
+   * it when the phone is short of space.
+   */
+  var scratchDir: File? = null
+
   /** An engine failure with words meant for a person, not a stack trace. */
   class PdfFailure(message: String, val kind: Kind = Kind.OTHER) : Exception(message) {
     enum class Kind { PASSWORD, CORRUPT, RANGE, UNSUPPORTED, OTHER }
   }
 
+  /**
+   * Every document in this feature is opened with a scratch file.
+   *
+   * `PDDocument.load(file)` keeps the whole object graph in the heap. A phone
+   * opening a 60 MB scan then needs several times that in RAM before a single
+   * page is drawn, and the app closes with nothing to read — which reads on the
+   * screen as "this file is broken" when the file is perfect. With a scratch
+   * file the objects spill to disk and the ceiling becomes free storage.
+   */
   fun load(file: File, password: String?): PDDocument {
+    val memory = MemoryUsageSetting.setupMixed(48L * 1024 * 1024)
+    // Set once, from the module, before anything is opened. Left alone in a
+    // plain JVM run (the Kotlin tests never get here), where the system's own
+    // temporary folder is the right answer.
+    scratchDir?.let { memory.setTempDir(it) }
+
     return try {
-      if (password.isNullOrEmpty()) PDDocument.load(file) else PDDocument.load(file, password)
+      if (password.isNullOrEmpty()) {
+        PDDocument.load(file, memory)
+      } else {
+        PDDocument.load(file, password, memory)
+      }
     } catch (error: InvalidPasswordException) {
       throw PdfFailure("This document needs its password.", PdfFailure.Kind.PASSWORD)
+    } catch (error: OutOfMemoryError) {
+      throw PdfFailure(
+        "This document is too large for the phone to hold open. Try a smaller range of pages.",
+        PdfFailure.Kind.OTHER,
+      )
     } catch (error: Exception) {
       throw PdfFailure(
         "This file could not be read as a PDF. ${error.message ?: ""}".trim(),

@@ -71,7 +71,21 @@ object PdfFiles {
     if (uri.scheme == "file") {
       val path = uri.path ?: throw IllegalArgumentException("A file link with no path")
       val file = File(path)
-      if (!file.exists()) throw IllegalArgumentException("That file is no longer available")
+
+      // The document picker copies what you choose into the app's cache and
+      // deletes that copy when the app closes. The cache is also the first
+      // thing Android clears when the phone is short of space. If the copy is
+      // gone, the file it came from usually is not: ask the picker again by
+      // its own name rather than telling the person their document vanished.
+      if (!file.exists()) {
+        if (file.absolutePath.contains("/cache/")) {
+          recoverFromCache(context, file)?.let { return it to false }
+        }
+        throw IllegalArgumentException(
+          "That file is no longer available. Choose it again — the phone cleared its copy.",
+        )
+      }
+
       return file to false
     }
 
@@ -104,6 +118,28 @@ object PdfFiles {
     }
 
     return target to false
+  }
+
+  /**
+   * Finds the original of a picker copy that the system has since deleted.
+   *
+   * The picker's copies live in `<cache>/DocumentPicker/`, and it names them
+   * with the extension but not the original name, so the only fact left is the
+   * display name remembered by the screen. Rather than guessing at other
+   * people's files, this asks the app's own storage for a file with the same
+   * name that the tool wrote — which covers the case that actually happens:
+   * opening a result the viewer was told about, after a restart cleared it.
+   */
+  private fun recoverFromCache(context: Context, missing: File): File? {
+    val name = missing.name
+    if (name.isBlank()) return null
+
+    val candidates = listOf(
+      File(outputDir(context), name),
+      File(context.cacheDir, "DocumentPicker/$name"),
+    )
+
+    return candidates.firstOrNull { it.exists() && it.length() > 0 }
   }
 
   /** Drops copies left behind by an earlier run, once they are a day old. */

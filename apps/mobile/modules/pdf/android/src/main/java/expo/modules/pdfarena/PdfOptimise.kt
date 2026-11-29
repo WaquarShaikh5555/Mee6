@@ -149,7 +149,9 @@ object PdfOptimise {
     return PdfOpen.withInput(context, request.inputUris.first(), request.password) { document, _ ->
       val scale = 1.2f
       val renderer = PDFRenderer(document)
-      val target = PDDocument()
+      // Same scratch strategy as the rest of the engine: a long scan spills to
+      // disk instead of the heap running out halfway through.
+      val target = PdfPages.newDocument(context)
 
       try {
         for (index in 0 until document.numberOfPages) {

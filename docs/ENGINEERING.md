@@ -67,6 +67,19 @@ account and nothing else's, and the profile goes with it by cascade.
 The publishable/anon key is safe to ship (RLS enforces everything); a `service_role` key must
 never enter the repo, a screenshot, or a message.
 
+## PDF engine
+
+Every page that moves between documents goes through `PdfPages.copy` in
+`modules/pdf`. It exists because the library's own `importPage` copies a page's
+drawings but not its `/Resources`, so a copied page keeps its text in the file
+and loses the fonts and images it draws with — and throws "COSStream has been
+closed" if the source is closed first, which is exactly the order the app uses.
+A test fails the build if `importPage` is called anywhere else.
+
+Documents are opened with a scratch directory, so a large scan spills to disk
+rather than the heap. `docs/PDF-ENGINE-VERIFICATION.md` records how the fix was
+proved against real PDFBox.
+
 ## Building
 
 CI (`.github/workflows/android.yml`) runs on every push to `main` and to the session branch:
