@@ -45,7 +45,11 @@ object PdfPages {
    */
   fun copy(target: PDDocument, source: PDDocument, index: Int, cloner: Cloner): PDPage {
     val original = source.getPage(index)
-    val box = original.cropBox ?: original.mediaBox
+    // The two boxes are kept apart on purpose. A page cut down for viewing has
+    // a smaller crop box than its sheet, and setting one from the other trims
+    // the result — print and bleed go with it.
+    val mediaBox = boxOf(original.mediaBox)
+    val cropBox = boxOf(original.cropBox)
     val rotation = original.rotation
 
     // A shallow copy of the page's own dictionary, minus the two entries that
@@ -89,10 +93,10 @@ object PdfPages {
     page.cosObject.removeItem(COSName.STRUCT_PARENTS)
     annotationsOf(page).forEach { annotation -> annotation.removeItem(COSName.STRUCT_PARENT) }
 
-    // The visible box and the turn. Both can be inherited, and getting either
-    // wrong is invisible until the file is opened.
-    page.mediaBox = copyOf(box)
-    page.cropBox = copyOf(box)
+    // The boxes and the turn. All three can be inherited, and getting any of
+    // them wrong is invisible until the file is opened.
+    if (mediaBox != null) page.mediaBox = mediaBox
+    if (cropBox != null) page.cropBox = cropBox
     page.rotation = rotation
 
     target.addPage(page)
@@ -169,6 +173,6 @@ object PdfPages {
 
   private fun resolve(value: COSBase?): COSBase? = if (value is COSObject) value.getObject() else value
 
-  private fun copyOf(box: PDRectangle): PDRectangle =
-    PDRectangle(box.lowerLeftX, box.lowerLeftY, box.width, box.height)
+  private fun boxOf(box: PDRectangle?): PDRectangle? =
+    box?.let { PDRectangle(it.lowerLeftX, it.lowerLeftY, it.width, it.height) }
 }
