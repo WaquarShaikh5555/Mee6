@@ -238,9 +238,9 @@ object PdfConvert {
 
       val output = PdfFiles.zip(PdfEngine.output(context, request)) { zip ->
         chosen.forEach { pageNumber ->
-          val single = PDDocument()
+          val single = PdfPages.newDocument(context)
           try {
-            single.importPage(source.getPage(pageNumber - 1))
+            PdfPages.copy(single, source, pageNumber - 1, PdfPages.Cloner(single))
             PdfEngine.stamp(single)
             PdfFiles.putEntry(zip, "page-${pageNumber.toString().padStart(3, '0')}.pdf") { stream ->
               single.save(stream)
