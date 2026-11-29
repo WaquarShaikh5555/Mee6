@@ -45,6 +45,29 @@ read back and checked.
 That harness cannot prove Kotlin compiles or that Android behaves. It proves the
 algorithms and the page arithmetic are right.
 
+## At the limits
+
+Beyond the three sample documents, the copier and the rest of the engine were
+run at the edges, on the same library:
+
+- 150 pages + 150 pages → 300, every page resolving a font. The same 150-page
+  file merged ten times → 1500 pages, all drawable.
+- A cropped page keeps its full sheet (A4 stays A4, the crop stays the crop) and
+  its rotation; an unusual 200×300 sheet survives as itself.
+- Text that is not plain ASCII — accents, the rupee sign — survives the copy.
+- Six truncations of one file (at 10–99%): each one either merged to a document
+  that opens, or was refused. None produced a half-written result.
+- 120 pages split into 120 files, into 12 chunks of 10, deleted down to one,
+  reversed, rotated four times, protected with AES-256, unlocked, zipped, and
+  read back: page counts, order, text and encryption all held.
+- A wrong password is refused rather than silently tried; an empty file is
+  reported as empty rather than saved as a success.
+
+Two assertions failed on the way there and both were the test's own arithmetic
+(an A4 page at 3× is 1785×2525, and a reversed document's first line is its
+last page). The one real defect found in review was the copier setting the
+sheet from the crop box; it is fixed and covered by its own run.
+
 ## Compiling the Kotlin
 
 The module itself was compiled with kotlinc 2.4.21 against PDFBox 2.0.20's real

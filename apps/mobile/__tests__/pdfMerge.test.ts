@@ -55,6 +55,12 @@ describe('pages are copied the whole way', () => {
     expect(pages).toContain('page.rotation');
   });
 
+  it('keeps the sheet and the crop apart, not one from the other', () => {
+    // A page cropped for viewing still has its full sheet; printing needs it.
+    expect(pages).toContain('boxOf(original.mediaBox)');
+    expect(pages).toContain('boxOf(original.cropBox)');
+  });
+
   it('leaves the source page tree behind', () => {
     // Cloning /Parent drags the source's whole tree into the result.
     expect(pages).toContain('dictionary.removeItem(COSName.PARENT)');

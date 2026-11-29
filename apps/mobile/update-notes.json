@@ -1,5 +1,9 @@
 {
   "_comment": "What the in-app update prompt says, keyed by version. Keep each list to three short lines: this is read on a phone, standing up.",
+  "0.15.2": [
+    "A page that was cropped for viewing keeps its full sheet now — the cut never reached the printed page.",
+    "Merge, split, delete and rearrange keep every page's text and pictures (the 0.15.1 fix, finished properly)."
+  ],
   "0.15.1": [
     "Merge, split, delete and rearrange now keep every page's text and pictures. Pages were being copied without the fonts and images they draw with.",
     "A merge of a big file no longer runs the phone out of memory — the pages are written as they are copied.",
