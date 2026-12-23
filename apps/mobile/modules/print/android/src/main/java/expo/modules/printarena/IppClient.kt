@@ -5,6 +5,7 @@ import java.io.File
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -18,9 +19,11 @@ import javax.net.ssl.SSLSocketFactory
  * close` — printers are embedded web servers, and keep-alive adds nothing
  * here but states to get wrong.
  *
- * Framing comes from HTTP's `Content-Length`, so a response is read exactly
- * once, in full, with a hard cap: a printer's bytes are untrusted and a
- * hostile length must not turn into an allocation.
+ * A response is framed the way HTTP allows it to be: `Content-Length`,
+ * `Transfer-Encoding: chunked`, or — printers that answer HTTP/1.0 style —
+ * simply closing the connection when done. Whichever form arrives, the body
+ * is read once, in full, with a hard cap: a printer's bytes are untrusted and
+ * a hostile length must not turn into an allocation.
  *
  * No cleartext-traffic flag is ever needed: sockets are opened directly, the
  * platform's network security policy for the app's own raw sockets does not
@@ -125,7 +128,13 @@ class IppClient(
       if (body.size < 8 || body[0] != IppProtocol.VERSION_MAJOR.toByte()) {
         throw IppClientException("The printer answered HTTP $status with something that is not a printing response.")
       }
-      return IppProtocol.decode(body)
+      return try {
+        IppProtocol.decode(body)
+      } catch (error: IppProtocolException) {
+        throw IppClientException(
+          "The printer's reply was not a readable printing response. (${error.message ?: "malformed bytes"})",
+        )
+      }
     } catch (error: IppProtocolException) {
       throw error
     } catch (error: IppClientException) {
@@ -185,22 +194,26 @@ class IppClient(
   }
 
   private fun readHttpResponse(input: InputStream): Pair<Int, ByteArray> {
+    // Headers end at the first blank line. Embedded web servers sometimes end
+    // their lines with a bare LF instead of CRLF, so the terminator is the
+    // blank line itself, not any particular byte pair.
     val headerBytes = ByteArrayOutputStream(512)
-    // Classic CRLF CRLF state machine: 0 -> \r -> \n -> \r -> \n (done).
-    var state = 0
-    val cr = '\r'.code
+    val line = StringBuilder()
+    var seenLine = false
     val lf = '\n'.code
-    while (state < 4) {
+    while (true) {
       val b = input.read()
       if (b < 0) throw IppClientException("The printer closed the connection mid-reply.")
       headerBytes.write(b)
-      state = when (state) {
-        0 -> if (b == cr) 1 else 0
-        1 -> if (b == lf) 2 else if (b == cr) 1 else 0
-        2 -> if (b == cr) 3 else 0
-        else -> if (b == lf) 4 else if (b == cr) 1 else 0
-      }
       if (headerBytes.size() > 16 * 1024) throw IppClientException("The printer sent an oversized reply header.")
+      if (b != lf) {
+        line.append(b.toChar())
+        continue
+      }
+      val text = if (line.isNotEmpty() && line.last() == '\r') line.substring(0, line.length - 1) else line.toString()
+      line.setLength(0)
+      if (text.isEmpty() && seenLine) break
+      seenLine = true
     }
     val headerText = headerBytes.toString(Charsets.US_ASCII.name())
     val statusLine = headerText.lineSequence().firstOrNull().orEmpty()
@@ -208,18 +221,37 @@ class IppClient(
       ?: throw IppClientException("The printer sent an unparseable reply: $statusLine.take(60)")
 
     var contentLength: Int? = null
-    for (line in headerText.lineSequence().drop(1)) {
-      val colon = line.indexOf(':')
+    var chunked = false
+    for (headerLine in headerText.lineSequence().drop(1)) {
+      val colon = headerLine.indexOf(':')
       if (colon <= 0) continue
-      val key = line.substring(0, colon).trim().lowercase()
-      if (key == "content-length") contentLength = line.substring(colon + 1).trim().toIntOrNull()
+      val key = headerLine.substring(0, colon).trim().lowercase()
+      val value = headerLine.substring(colon + 1).trim()
+      when (key) {
+        "content-length" -> contentLength = value.toIntOrNull()
+        "transfer-encoding" -> chunked = value.lowercase().contains("chunked")
+      }
     }
 
-    val length = contentLength
-      ?: throw IppClientException("The printer's reply did not say how long it is.")
-    if (length < 0 || length > MAX_RESPONSE_BYTES) {
-      throw IppClientException("The printer announced a reply of $length bytes — refusing to read it.")
+    val body = when {
+      chunked -> readChunkedBody(input)
+      contentLength != null -> {
+        val length = contentLength
+        if (length < 0 || length > MAX_RESPONSE_BYTES) {
+          throw IppClientException("The printer announced a reply of $length bytes — refusing to read it.")
+        }
+        readExactly(input, length)
+      }
+      // Neither: the printer answers and closes when done (HTTP/1.0 style).
+      // Read until it does — or until the read timeout fires with the reply
+      // already in hand, which happens when a server ignores `Connection:
+      // close`; the decode afterwards decides whether the body was complete.
+      else -> readUntilEnd(input)
     }
+    return status to body
+  }
+
+  private fun readExactly(input: InputStream, length: Int): ByteArray {
     val body = ByteArray(length)
     var read = 0
     while (read < length) {
@@ -227,10 +259,68 @@ class IppClient(
       if (n < 0) throw IppClientException("The printer's reply was cut short ($read of $length bytes).")
       read += n
     }
-    // Drain to the declared end so a keep-alive peer cannot desynchronise us
-    // (Connection: close means EOF is expected and fine).
-    try { while (input.read() >= 0) { /* discard */ } } catch (_: IOException) {}
-    return status to body
+    return body
+  }
+
+  /** One header or trailer line, LF- or CRLF-terminated, without the terminator. */
+  private fun readLine(input: InputStream): String {
+    val bytes = ByteArrayOutputStream(64)
+    val lf = '\n'.code
+    while (true) {
+      val b = input.read()
+      if (b < 0) throw IppClientException("The printer closed the connection mid-reply.")
+      if (b == lf) break
+      bytes.write(b)
+      if (bytes.size() > 16 * 1024) throw IppClientException("The printer sent an oversized reply line.")
+    }
+    val text = bytes.toString(Charsets.US_ASCII.name())
+    return if (text.endsWith('\r')) text.dropLast(1) else text
+  }
+
+  private fun readChunkedBody(input: InputStream): ByteArray {
+    val body = ByteArrayOutputStream(8 * 1024)
+    while (true) {
+      val sizeLine = readLine(input)
+      val size = sizeLine.substringBefore(';').trim().toIntOrNull(16)
+        ?: throw IppClientException("The printer sent a malformed chunked reply: ${sizeLine.take(40)}")
+      if (size == 0) {
+        // Optional trailer fields, then the final blank line. A server that
+        // closes right after the zero chunk has still sent a complete body.
+        try {
+          while (readLine(input).isNotEmpty()) { /* trailers: ignored */ }
+        } catch (_: IppClientException) { /* nothing left to read */ }
+        break
+      }
+      if (size < 0 || body.size() + size > MAX_RESPONSE_BYTES) {
+        throw IppClientException("The printer sent more than $MAX_RESPONSE_BYTES bytes — refusing to read it.")
+      }
+      body.write(readExactly(input, size))
+      // The chunk's own CRLF (or a bare LF from a broken sender).
+      readLine(input)
+    }
+    return body.toByteArray()
+  }
+
+  private fun readUntilEnd(input: InputStream): ByteArray {
+    val body = ByteArrayOutputStream(8 * 1024)
+    val buffer = ByteArray(16 * 1024)
+    try {
+      while (true) {
+        val n = input.read(buffer)
+        if (n < 0) break
+        body.write(buffer, 0, n)
+        if (body.size() > MAX_RESPONSE_BYTES) {
+          throw IppClientException("The printer sent more than $MAX_RESPONSE_BYTES bytes — refusing to read it.")
+        }
+      }
+    } catch (error: InterruptedIOException) {
+      // Read timeout with the socket still open. Bytes in hand? Let the
+      // decode judge completeness; nothing at all is a plain non-answer.
+      if (body.size() == 0) {
+        throw IppClientException("The printer did not answer — check it is on and on the same network.")
+      }
+    }
+    return body.toByteArray()
   }
 
   private fun connectionMessage(error: IOException): String {
