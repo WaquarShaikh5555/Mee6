@@ -262,6 +262,17 @@ jobs:
             exit 1
           fi
 
+          # The print module is local for the same reason: a silent autolinking
+          # failure would ship an app whose Print screen is a dead end.
+          if unzip -p "$APK" "classes*.dex" | grep -qa "printarena/PrintArenaModule"; then
+            echo "print module is in the APK"
+          elif unzip -p "$APK" "classes*.dex" | grep -qa "printarena/IppClient"; then
+            echo "print module is in the APK (renamed by shrinking)"
+          else
+            echo "print module is MISSING from the APK" >&2
+            exit 1
+          fi
+
           # The updater's classes may be renamed by shrinking, so this only
           # reports. The manifest checks above are the real proof it linked: the
           # permission and the provider come from the module's own manifest and

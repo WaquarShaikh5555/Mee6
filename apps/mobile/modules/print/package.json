@@ -1,0 +1,7 @@
+{
+  "name": "print-arena",
+  "version": "0.1.0",
+  "description": "Wireless printing — discovery, capabilities, IPP jobs, incoming shares",
+  "main": "index.ts",
+  "private": true
+}

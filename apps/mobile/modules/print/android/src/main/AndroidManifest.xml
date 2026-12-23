@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PrintArena declares only what wireless printing actually needs:
+  NEARBY_WIFI_DEVICES for Wi-Fi-Direct-era discovery on Android 13+ (requested
+  at runtime when the person asks for it — no location permission anywhere in
+  this app). No storage permission: files arrive as URIs the system granted.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.INTERNET" />
+</manifest>
