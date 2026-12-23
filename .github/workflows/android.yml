@@ -12,7 +12,7 @@ name: Android app
 
 on:
   push:
-    branches: [arena/f5e31138-mee6, main]
+    branches: [arena/f5e31138-mee6, arena/10a3c987-mee6, main]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/android.yml'
