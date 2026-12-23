@@ -159,7 +159,18 @@ jobs:
           ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -Pexpo.useLegacyPackaging=true \
-            --no-daemon --stacktrace 2>&1 | tee -a ../build.log
+            --no-daemon --stacktrace 2>&1 | tee -a ../build.log \
+            || {
+              # The full run log is only visible to people signed in to GitHub;
+              # the annotations are public on the run page, so a compile error
+              # has to travel that way to be fixable from outside.
+              grep -E "^e: |error: |Execution failed for task|^FAILURE:" ../build.log \
+                | tail -n 40 \
+                | while IFS= read -r line; do
+                    printf '::error::%s\n' "$line"
+                  done
+              exit 1
+            }
 
       - name: Check the build
         run: |
