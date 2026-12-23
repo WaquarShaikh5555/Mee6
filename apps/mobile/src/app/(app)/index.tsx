@@ -205,7 +205,40 @@ export default function HomeScreen() {
         </Card>
       </FadeIn>
 
-      <FadeIn offset={12} delay={STAGGER_MS * 4} style={{ marginTop: theme.space['2xl'] }}>
+      {/* Printing is the third place: share in, choose a printer, done. */}
+      <FadeIn offset={12} delay={STAGGER_MS * 4} style={{ marginTop: theme.space.md }}>
+        <Card
+          onPress={() => router.push('/print')}
+          accessibilityLabel="Open wireless printing"
+          style={{ gap: theme.space.md }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space.md }}>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: theme.radius.full,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.colors.lagoonSubtle,
+              }}
+            >
+              <Ionicons name="print-outline" size={22} color={theme.colors.onLagoonSubtle} />
+            </View>
+
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="headline">Print</Text>
+              <Text variant="footnote" tone="tertiary" numberOfLines={2}>
+                Wi-Fi printers, photos, documents — and shares land straight here.
+              </Text>
+            </View>
+
+            <Ionicons name="chevron-forward" size={20} color={theme.colors.textTertiary} />
+          </View>
+        </Card>
+      </FadeIn>
+
+      <FadeIn offset={12} delay={STAGGER_MS * 5} style={{ marginTop: theme.space['2xl'] }}>
         <Card style={{ gap: theme.space.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text variant="subhead" tone="secondary">
@@ -227,7 +260,7 @@ export default function HomeScreen() {
         </Card>
       </FadeIn>
 
-      <FadeIn offset={0} delay={STAGGER_MS * 5} style={{ paddingTop: theme.space['2xl'], gap: theme.space.xs }}>
+      <FadeIn offset={0} delay={STAGGER_MS * 6} style={{ paddingTop: theme.space['2xl'], gap: theme.space.xs }}>
         <Text variant="caption" tone="tertiary">
           Signed in as {user?.email}
         </Text>

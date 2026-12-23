@@ -80,6 +80,16 @@ Documents are opened with a scratch directory, so a large scan spills to disk
 rather than the heap. `docs/PDF-ENGINE-VERIFICATION.md` records how the fix was
 proved against real PDFBox.
 
+## Printing
+
+`modules/print` is the second local Expo module: IPP over raw sockets (no
+cleartext flag is ever allowed, so `Socket`/`SSLSocket` only), NsdManager
+discovery, a share receiver for `SEND` intents, and a fallback into Android's
+print service. The wire format is proven against the CUPS encoder by a
+byte-comparison suite — see `apps/mobile/docs/PRINT.md` for the whole story,
+including the manual two-pass duplex planner (`src/print/duplex.ts`) and the
+rule that a job is only ever "accepted" until a printer says otherwise.
+
 ## Building
 
 CI (`.github/workflows/android.yml`) runs on every push to `main` and to the session branch:

@@ -29,6 +29,11 @@ export default function AppLayout() {
       <Stack.Screen name="pdf/[toolId]" />
       {/* A viewer is a place you enter and leave, not a page in the stack. */}
       <Stack.Screen name="pdf/viewer" options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="print/index" />
+      <Stack.Screen name="print/options" />
+      {/* The reload screen is a place you stand at the printer — no swipe-away. */}
+      <Stack.Screen name="print/manual-duplex" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="print/jobs" />
       <Stack.Screen name="focus/index" />
       <Stack.Screen name="focus/[appId]" />
       {/* Reaching a blocked screen should feel like a wall, not a page turn:

@@ -12,7 +12,7 @@ name: Android app
 
 on:
   push:
-    branches: [arena/f5e31138-mee6, main]
+    branches: [arena/f5e31138-mee6, arena/10a3c987-mee6, main]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/android.yml'
@@ -159,7 +159,18 @@ jobs:
           ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -Pexpo.useLegacyPackaging=true \
-            --no-daemon --stacktrace 2>&1 | tee -a ../build.log
+            --no-daemon --stacktrace 2>&1 | tee -a ../build.log \
+            || {
+              # The full run log is only visible to people signed in to GitHub;
+              # the annotations are public on the run page, so a compile error
+              # has to travel that way to be fixable from outside.
+              grep -E "^e: |error: |Execution failed for task|^FAILURE:" ../build.log \
+                | tail -n 40 \
+                | while IFS= read -r line; do
+                    printf '::error::%s\n' "$line"
+                  done
+              exit 1
+            }
 
       - name: Check the build
         run: |
@@ -259,6 +270,17 @@ jobs:
             echo "PDF Arena engine is in the APK (renamed by shrinking)"
           else
             echo "PDF Arena engine is MISSING from the APK" >&2
+            exit 1
+          fi
+
+          # The print module is local for the same reason: a silent autolinking
+          # failure would ship an app whose Print screen is a dead end.
+          if unzip -p "$APK" "classes*.dex" | grep -qa "printarena/PrintArenaModule"; then
+            echo "print module is in the APK"
+          elif unzip -p "$APK" "classes*.dex" | grep -qa "printarena/IppClient"; then
+            echo "print module is in the APK (renamed by shrinking)"
+          else
+            echo "print module is MISSING from the APK" >&2
             exit 1
           fi
 

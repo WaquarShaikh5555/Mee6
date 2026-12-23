@@ -136,6 +136,68 @@ class PdfArenaModule : Module() {
       }
     }
 
+    /**
+     * A copy of the document holding exactly these pages, in the order given.
+     *
+     * Order is the point: the manual-duplex wizard prints page 8 before page
+     * 6, and a subsetter that quietly re-sorted into document order would
+     * undo the whole plan. Uses the same deep page copier as merge — the one
+     * with regression tests behind it — so resources come along.
+     */
+    AsyncFunction("subsetPages") { uri: String, pages: List<Int>, password: String? ->
+      attempt {
+        if (pages.isEmpty()) {
+          throw PdfOpen.PdfFailure("No pages were chosen.", PdfOpen.PdfFailure.Kind.RANGE)
+        }
+        val (file, temporary) = PdfFiles.materialize(context, Uri.parse(uri))
+        try {
+          PdfOpen.withDocument(file, password) { source ->
+            val count = source.numberOfPages
+            for (page in pages) {
+              // 0 is the blank sheet the manual-duplex planner inserts where a
+              // page has no mate — it must still feed, in position.
+              if (page == 0) continue
+              if (page < 1 || page > count) {
+                throw PdfOpen.PdfFailure(
+                  "Page $page is outside the document — it has $count pages.",
+                  PdfOpen.PdfFailure.Kind.RANGE,
+                )
+              }
+            }
+            val target = PdfPages.newDocument(context)
+            try {
+              val cloner = PdfPages.Cloner(target)
+              for (page in pages) {
+                if (page == 0) {
+                  val template = source.getPage(0)
+                  target.addPage(
+                    com.tom_roush.pdfbox.pdmodel.PDPage(
+                      com.tom_roush.pdfbox.pdmodel.common.PDRectangle(
+                        template.mediaBox.width,
+                        template.mediaBox.height,
+                      ),
+                    ),
+                  )
+                } else {
+                  PdfPages.copy(target, source, page - 1, cloner)
+                }
+              }
+              PdfEngine.stamp(target)
+              val output = PdfFiles.save(
+                target,
+                File(PdfFiles.cacheDir(context), "subset-${System.nanoTime()}.pdf"),
+              )
+              PdfFiles.toUri(output)
+            } finally {
+              target.close()
+            }
+          }
+        } finally {
+          if (temporary) PdfFiles.deleteQuietly(file)
+        }
+      }
+    }
+
     /** One page, as a PNG the viewer can show. Zero-based page index. */
     AsyncFunction("renderPage") { uri: String, page: Int, maxWidth: Int, password: String? ->
       attempt {
