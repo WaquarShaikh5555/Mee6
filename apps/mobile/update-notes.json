@@ -103,5 +103,9 @@
     "Print is here: photos, documents, and anything shared to the app — straight to a Wi-Fi printer.",
     "Single-sided printer? Manual Double Print shows you the reload between the two passes, and a test sheet proves the sides line up first.",
     "Nothing prints until the printer says yes — you will always see “accepted” before “done”."
+  ],
+  "0.16.1": [
+    "Find printers now opens your Wi-Fi settings — join the printer’s network and the scan runs when you come back.",
+    "Printers that answer without saying how long their reply is now work too."
   ]
 }

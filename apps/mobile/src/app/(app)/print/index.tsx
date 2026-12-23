@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, TextInput, View } from 'react-native';
 
 import {
   addManualPrinter,
@@ -137,7 +137,7 @@ export default function PrintScreen() {
     }
   };
 
-  const scan = async () => {
+  const scan = useCallback(async () => {
     setScanning(true);
     setScanError(null);
     try {
@@ -149,13 +149,45 @@ export default function PrintScreen() {
       });
       if (found.length === 0) {
         setScanError(
-          'No printers answered on this Wi-Fi. If your printer uses Wi-Fi Direct, join its network in the phone’s Wi-Fi settings first, then scan again — or add it by its address.',
+          'No printers answered on this Wi-Fi. If your printer uses Wi-Fi Direct, join its network in the phone’s Wi-Fi settings and come back — scanning runs again by itself — or add it by its address.',
         );
       }
     } catch (error) {
       setScanError(error instanceof Error ? error.message : 'Scanning failed.');
     } finally {
       setScanning(false);
+    }
+  }, []);
+
+  /**
+   * Find printers starts where finding printers starts: the phone's own Wi-Fi
+   * settings. Joining the printer's network (Wi-Fi Direct printers have their
+   * own) is the step that makes it visible, so the app sends the person there
+   * instead of asking them to hop back and forth — and scans the moment they
+   * return, whatever network they ended up on.
+   */
+  const wifiScanPending = useRef(false);
+
+  useEffect(() => {
+    if (!available) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && wifiScanPending.current) {
+        wifiScanPending.current = false;
+        void scan();
+      }
+    });
+    return () => subscription.remove();
+  }, [available, scan]);
+
+  const findPrinters = async () => {
+    wifiScanPending.current = true;
+    try {
+      await Linking.sendIntent('android.settings.WIFI_SETTINGS');
+    } catch {
+      // Some skins refuse the settings action — scan here so the button still
+      // does something useful instead of dead-ending.
+      wifiScanPending.current = false;
+      await scan();
     }
   };
 
@@ -399,11 +431,12 @@ export default function PrintScreen() {
             icon="wifi-outline"
             variant="secondary"
             loading={scanning}
-            onPress={() => void scan()}
+            onPress={() => void findPrinters()}
           />
           <Text variant="caption" tone="tertiary">
-            Scans for roughly eight seconds. A printer in Wi-Fi Direct mode is found after you join its
-            network in the phone’s Wi-Fi settings.
+            Opens your phone’s Wi-Fi settings so you can join the printer’s network — Wi-Fi Direct
+            printers broadcast their own. Come back to the app and the scan runs by itself, about
+            eight seconds.
           </Text>
 
           <View style={{ height: theme.space.md }} />
