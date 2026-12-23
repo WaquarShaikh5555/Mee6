@@ -66,7 +66,19 @@ jobs:
       # Fail fast: a type error or a broken rule should stop the build here,
       # not after twenty minutes of Gradle.
       - name: Type-check and test
-        run: npm run verify
+        run: |
+          set -o pipefail
+          npm run verify 2>&1 | tee verify.log || {
+            # Same reason as the build step: the run log needs a sign-in, the
+            # annotations are public — a failing test has to name itself there.
+            sed -e 's/\x1b\[[0-9;]*m//g' verify.log \
+              | grep -E "✕|● .*›|error TS" \
+              | tail -n 40 \
+              | while IFS= read -r line; do
+                  printf '::error::%s\n' "$line"
+                done
+            exit 1
+          }
 
       # Android refuses an update whose version code is not newer than the
       # installed one, so it is derived from the version rather than left at the
@@ -164,7 +176,7 @@ jobs:
               # The full run log is only visible to people signed in to GitHub;
               # the annotations are public on the run page, so a compile error
               # has to travel that way to be fixable from outside.
-              grep -E "^e: |error: |Execution failed for task|^FAILURE:" ../build.log \
+              grep -E "^e: |error: |Execution failed for task|^FAILURE:|^What went wrong:|^> Could not|^Caused by:" ../build.log \
                 | tail -n 40 \
                 | while IFS= read -r line; do
                     printf '::error::%s\n' "$line"
