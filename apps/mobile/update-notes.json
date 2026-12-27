@@ -107,5 +107,9 @@
   "0.16.1": [
     "Find printers now opens your Wi-Fi settings — join the printer’s network and the scan runs when you come back.",
     "Printers that answer without saying how long their reply is now work too."
+  ],
+  "0.16.2": [
+    "The test sheet prints again for one-page PDFs — it used to ask for a second page that did not exist.",
+    "The test sheet waits until the document is read, so it never fires early."
   ]
 }
