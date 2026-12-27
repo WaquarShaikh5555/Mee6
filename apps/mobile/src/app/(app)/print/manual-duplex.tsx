@@ -9,6 +9,7 @@ import {
   planManualDuplex,
   reloadInstructions,
   reloadStylesFor,
+  testSheetPages,
   type Binding,
   type OutputFace,
   type ReloadStyle,
@@ -140,7 +141,7 @@ export default function ManualDuplexScreen() {
     try {
       const sequence =
         which === 'test'
-          ? [1, 2]
+          ? testSheetPages(pageCount ?? 0)
           : (which === 1 ? plan!.pass1 : plan!.pass2).map((page) => page ?? 0);
       const sliced = await subsetPages(sourcePath, sequence);
       const outcome = await submitPrint({
@@ -326,6 +327,7 @@ export default function ManualDuplexScreen() {
             label="Print the test sheet first"
             variant="secondary"
             loading={busy === 'test'}
+            disabled={!pageCount}
             onPress={() => void runPass('test')}
           />
         </View>
