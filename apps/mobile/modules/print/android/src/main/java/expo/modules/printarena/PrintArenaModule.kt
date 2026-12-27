@@ -408,7 +408,13 @@ class PrintArenaModule : Module() {
    */
   private fun materialize(path: String): File {
     if (!path.startsWith("content://")) {
-      val file = File(path)
+      // Our own tools (page subsetting, for one) hand back file:// URIs, not
+      // plain paths; treating those as paths made every such file "missing".
+      val file = if (path.startsWith("file://")) {
+        File(Uri.parse(path).path ?: path.removePrefix("file://"))
+      } else {
+        File(path)
+      }
       if (!file.exists()) throw Exception("The file to print is missing.")
       return file
     }

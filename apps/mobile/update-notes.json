@@ -111,5 +111,9 @@
   "0.16.2": [
     "The test sheet prints again for one-page PDFs — it used to ask for a second page that did not exist.",
     "The test sheet waits until the document is read, so it never fires early."
+  ],
+  "0.16.3": [
+    "Manual Double Print passes work again — the page-order files it makes were reported missing.",
+    "Fixes the “The file to print is missing” error."
   ]
 }
