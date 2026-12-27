@@ -27,6 +27,7 @@ import {
   type OutputFace,
   type PassPage,
   type ReloadStyle,
+  testSheetPages,
 } from '@/print/duplex';
 
 type Sheet = { front: PassPage; back: PassPage };
@@ -284,5 +285,21 @@ describe('manual double print — defaults, labels and instructions', () => {
     expect(CALIBRATION_PAGES).toHaveLength(2);
     expect(CALIBRATION_PAGES[0].number).toBe(1);
     expect(CALIBRATION_PAGES[1].label).toBe('Back');
+  });
+});
+
+describe('test sheet pages', () => {
+  it('prints the first sheet, front then back, for a multi-page document', () => {
+    expect(testSheetPages(2)).toEqual([1, 2]);
+    expect(testSheetPages(9)).toEqual([1, 2]);
+  });
+
+  it('stands a blank back in for a one-page document instead of asking for page 2', () => {
+    expect(testSheetPages(1)).toEqual([1, 0]);
+  });
+
+  it('refuses a document with no pages', () => {
+    expect(() => testSheetPages(0)).toThrow('at least one page');
+    expect(() => testSheetPages(Number.NaN)).toThrow('at least one page');
   });
 });

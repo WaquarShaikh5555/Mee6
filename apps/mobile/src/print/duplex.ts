@@ -121,6 +121,19 @@ export function reversesOrder(style: ReloadStyle): boolean {
 }
 
 /**
+ * The pages the test sheet prints: the document's first sheet, front then
+ * back. A one-page document has no back of its own, so page 0 (the blank
+ * sheet the planner uses for a missing mate) stands in — the sheet still
+ * feeds, and the printed side shows the orientation.
+ */
+export function testSheetPages(pageCount: number): number[] {
+  if (!Number.isInteger(pageCount) || pageCount < 1) {
+    throw new Error('The test sheet needs a document with at least one page.');
+  }
+  return pageCount >= 2 ? [1, 2] : [1, 0];
+}
+
+/**
  * Plan a manual double-sided run over `pages` — the document as selected, in
  * ascending order. Pairing follows the original page numbers (page 2k backs
  * page 2k−1), so a range like 5–12 or a sparse selection still lands on the
