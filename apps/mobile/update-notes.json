@@ -116,6 +116,11 @@
     "Manual Double Print passes work again — the page-order files it makes were reported missing.",
     "Fixes the “The file to print is missing” error."
   ],
+  "0.16.5": [
+    "Sign-in now sends a code to your email to confirm it is you. Google sign-in is added.",
+    "Forgot password is easier to find. Sign out is on the Home screen.",
+    "Focus Mode: Story tray is now recognised; DM and snap screens are still being tuned."
+  ],
   "0.16.4": [
     "Focus Mode: Explore, Reels and Stories no longer close your DMs or the whole app; Story tray now works.",
     "The app icon has a light background, matching the app.",
