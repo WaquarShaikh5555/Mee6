@@ -127,7 +127,7 @@ describe('auth screens', () => {
   it('sign-in shows field errors before calling the network', async () => {
     await renderScreen(<SignInScreen />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue with email' }));
 
     expect(await screen.findByText('Enter your email address.')).toBeTruthy();
     expect(screen.getByText('Enter your password.')).toBeTruthy();
@@ -138,7 +138,7 @@ describe('auth screens', () => {
 
     await fireEvent.changeText(await screen.findByPlaceholderText('you@example.com'), 'ghost@example.com');
     await fireEvent.changeText(screen.getByPlaceholderText('Your password'), 'shaikhs2026');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue with email' }));
 
     expect(
       await screen.findByText('No account found with that email. Create one first.', undefined, {

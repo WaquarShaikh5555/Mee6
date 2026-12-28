@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { GoogleSignInButton } from '@/auth/GoogleSignInButton';
 import {
   hasErrors,
   passwordStrength,
@@ -149,6 +150,8 @@ export default function SignUpScreen() {
         ) : null}
 
         <Button label="Create account" onPress={submit} loading={isSubmitting} />
+
+        <GoogleSignInButton />
 
         <View
           style={{

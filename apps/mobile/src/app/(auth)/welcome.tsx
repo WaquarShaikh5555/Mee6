@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Badge } from '@/ui/Badge';
+import { GoogleSignInButton } from '@/auth/GoogleSignInButton';
 import { Button } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -47,6 +48,7 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={{ gap: theme.space.md, paddingTop: theme.space['2xl'] }}>
+        <GoogleSignInButton />
         <Button label="Create an account" onPress={() => router.push('/sign-up')} />
         <Button
           label="I already have an account"

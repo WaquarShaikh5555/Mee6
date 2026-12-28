@@ -6,7 +6,7 @@
  * expiry handling, and a clean sign-out.
  */
 
-import { demoAuthService, signInWithDemoAccount } from '@/auth/demoAuthService';
+import { DEMO_CODE, demoAuthService, signInWithDemoAccount } from '@/auth/demoAuthService';
 import { AuthError } from '@/auth/types';
 import {
   hasErrors,
@@ -159,9 +159,10 @@ describe('demo auth service', () => {
 
     expect(await demoAuthService.restore()).toBeNull();
     // The account survives sign-out, so signing in again works.
-    const again = await demoAuthService.signIn({
+    await demoAuthService.beginSignIn({ email: 'waquar@example.com', password: 'anything' });
+    const again = await demoAuthService.completeSignIn({
       email: 'waquar@example.com',
-      password: 'anything',
+      code: DEMO_CODE,
     });
     expect(again.user.email).toBe('waquar@example.com');
   });
@@ -180,5 +181,24 @@ describe('demo auth service', () => {
     const first = await signInWithDemoAccount();
     const second = await signInWithDemoAccount();
     expect(second.user.id).toBe(first.user.id);
+  });
+});
+
+describe('sign-in needs the emailed code', () => {
+  it('creates no session from the password alone', async () => {
+    await demoAuthService.signUp({
+      displayName: 'Waquar',
+      email: 'code@example.com',
+      password: 'shaikhs2026',
+    });
+    await demoAuthService.signOut();
+
+    await demoAuthService.beginSignIn({ email: 'code@example.com', password: 'shaikhs2026' });
+    expect(await demoAuthService.restore()).toBeNull();
+
+    await expect(
+      demoAuthService.completeSignIn({ email: 'code@example.com', code: '000000' }),
+    ).rejects.toMatchObject({ code: 'invalid-code' });
+    expect(await demoAuthService.restore()).toBeNull();
   });
 });

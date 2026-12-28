@@ -56,6 +56,7 @@ export type AuthErrorCode =
   | 'weak-password'
   | 'invalid-email'
   | 'invalid-token'
+  | 'invalid-code'
   | 'email-confirmation-required'
   | 'network'
   | 'unknown';
@@ -70,10 +71,26 @@ export class AuthError extends Error {
   }
 }
 
+export type SignInCodeInput = {
+  email: string;
+  /** The six-to-eight digit code from the email. */
+  code: string;
+};
+
 export interface AuthService {
   /** Creates an account and returns a live session. */
   signUp(input: SignUpInput): Promise<Session>;
-  signIn(input: SignInInput): Promise<Session>;
+  /**
+   * Sign-in is two steps, and the second is what proves the email address:
+   *  1. `beginSignIn` checks the password and emails a one-time code to the
+   *     address on the account. No session is kept after this step.
+   *  2. `completeSignIn` verifies that code and only then creates the session.
+   * Every sign-in therefore reaches the owner's inbox.
+   */
+  beginSignIn(input: SignInInput): Promise<void>;
+  completeSignIn(input: SignInCodeInput): Promise<Session>;
+  /** Google, through the browser. Resolves null when the person cancels. */
+  signInWithGoogle(): Promise<Session | null>;
   signOut(): Promise<void>;
   /** Reads a persisted session. Returns null when absent, expired, or corrupt. */
   restore(): Promise<Session | null>;

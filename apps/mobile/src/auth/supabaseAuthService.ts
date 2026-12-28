@@ -19,6 +19,9 @@ import type {
   User,
 } from '@supabase/supabase-js';
 
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+
 import { getSupabaseClient } from './supabaseClient';
 import {
   AuthError,
@@ -26,6 +29,7 @@ import {
   type AuthUser,
   type ResetPasswordInput,
   type Session,
+  type SignInCodeInput,
   type SignInInput,
   type SignUpInput,
 } from './types';
@@ -186,18 +190,73 @@ export const supabaseAuthService: AuthService = {
     return toSession(getSupabaseClient(), data.session);
   },
 
-  async signIn(input: SignInInput): Promise<Session> {
-    const { data, error } = await getSupabaseClient().auth.signInWithPassword({
-      email: input.email.trim().toLowerCase(),
+  async beginSignIn(input: SignInInput): Promise<void> {
+    const client = getSupabaseClient();
+    const email = input.email.trim().toLowerCase();
+
+    // Step 1 proves the password. The session it creates is dropped at once:
+    // nothing is kept until the emailed code is verified in step 2.
+    const { error: passwordError } = await client.auth.signInWithPassword({
+      email,
       password: input.password,
     });
+    if (passwordError) throw toAuthError(passwordError);
+    await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
 
-    if (error) throw toAuthError(error);
-    if (!data.session) {
-      throw new AuthError('unknown', 'Sign-in did not return a session. Try again.');
+    // Step 2 mails a one-time code to the address on the account. This is the
+    // proof of email ownership that every sign-in goes through.
+    const { error: codeError } = await client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
+    if (codeError) throw toAuthError(codeError);
+  },
+
+  async completeSignIn(input: SignInCodeInput): Promise<Session> {
+    const client = getSupabaseClient();
+
+    const { data, error } = await client.auth.verifyOtp({
+      email: input.email.trim().toLowerCase(),
+      token: input.code.trim(),
+      type: 'email',
+    });
+
+    if (error || !data.session) {
+      if (error && /network|fetch/i.test(error.message ?? '')) throw toAuthError(error);
+      throw new AuthError('invalid-code', 'That code is not right or has expired. Ask for a new one.');
     }
 
-    return toSession(getSupabaseClient(), data.session);
+    return toSession(client, data.session);
+  },
+
+  async signInWithGoogle(): Promise<Session | null> {
+    const client = getSupabaseClient();
+
+    // The return address must be allow-listed in Supabase
+    // (Authentication > URL Configuration > Redirect URLs: shaikhs://**).
+    const redirectTo = Linking.createURL('auth/callback');
+
+    const { data, error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error || !data.url) throw toAuthError(error);
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    // Cancelling the browser is a choice, not a failure.
+    if (result.type !== 'success') return null;
+
+    const returned = new URL(result.url);
+    const failure = returned.searchParams.get('error_description') ?? returned.searchParams.get('error');
+    if (failure) throw new AuthError('unknown', 'Google sign-in did not finish. Try again.');
+
+    const code = returned.searchParams.get('code');
+    if (!code) throw new AuthError('unknown', 'Google sign-in did not finish. Try again.');
+
+    const { data: exchanged, error: exchangeError } = await client.auth.exchangeCodeForSession(code);
+    if (exchangeError || !exchanged.session) throw toAuthError(exchangeError);
+
+    return toSession(client, exchanged.session);
   },
 
   async signOut(): Promise<void> {

@@ -17,6 +17,7 @@ import {
   AuthError,
   type AuthService,
   type Session,
+  type SignInCodeInput,
   type SignInInput,
   type SignUpInput,
 } from './types';
@@ -45,7 +46,12 @@ type AuthContextValue = {
   error: string | null;
   /** True while the app runs on the local demo service. Surfaced in the UI. */
   isDemoMode: boolean;
-  signIn: (input: SignInInput) => Promise<boolean>;
+  /** Step 1 of sign-in: checks the password and emails a code. True when sent. */
+  beginSignIn: (input: SignInInput) => Promise<boolean>;
+  /** Step 2: verifies the emailed code and signs in. */
+  completeSignIn: (input: SignInCodeInput) => Promise<boolean>;
+  /** Returns false when cancelled. */
+  signInWithGoogle: () => Promise<boolean>;
   signUp: (input: SignUpInput) => Promise<boolean>;
   signInDemo: () => Promise<boolean>;
   signOut: () => Promise<void>;
@@ -137,9 +143,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const signIn = useCallback(
-    (input: SignInInput) => run(() => service.signIn(input)),
+  /**
+   * Steps that do not end in a session (sending the code, cancelling Google)
+   * share the same loading and error handling as `run`, without touching the
+   * session state.
+   */
+  const step = useCallback(async (action: () => Promise<boolean>): Promise<boolean> => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      return await action();
+    } catch (caught) {
+      setError(
+        caught instanceof AuthError
+          ? caught.message
+          : 'Something went wrong. Check your connection and try again.',
+      );
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, []);
+
+  const beginSignIn = useCallback(
+    (input: SignInInput) =>
+      step(async () => {
+        await service.beginSignIn(input);
+        return true;
+      }),
+    [step],
+  );
+
+  const completeSignIn = useCallback(
+    (input: SignInCodeInput) => run(() => service.completeSignIn(input)),
     [run],
+  );
+
+  const signInWithGoogle = useCallback(
+    () =>
+      step(async () => {
+        const session = await service.signInWithGoogle();
+        if (!session) return false;
+        return run(async () => session);
+      }),
+    [run, step],
   );
   const signUp = useCallback(
     (input: SignUpInput) => run(() => service.signUp(input)),
@@ -233,7 +280,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isSubmitting,
       error,
       isDemoMode: service === demoAuthService,
-      signIn,
+      beginSignIn,
+      completeSignIn,
+      signInWithGoogle,
       signUp,
       signInDemo,
       signOut,
@@ -247,7 +296,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       isSubmitting,
       error,
-      signIn,
+      beginSignIn,
+      completeSignIn,
+      signInWithGoogle,
       signUp,
       signInDemo,
       signOut,
