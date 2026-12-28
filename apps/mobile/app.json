@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shaikh's",
     "slug": "shaikhs",
-    "version": "0.16.3",
+    "version": "0.16.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "shaikhs",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.shaikhs.app",
       "adaptiveIcon": {
-        "backgroundColor": "#090D0E",
+        "backgroundColor": "#F7F5EF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -117,7 +117,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 132,
           "dark": {
-            "backgroundColor": "#090D0E",
+            "backgroundColor": "#F7F5EF",
             "image": "./assets/images/splash-icon.png"
           }
         }

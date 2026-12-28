@@ -33,7 +33,7 @@ object FocusCatalog {
     "instagram" to mapOf(
       "reels" to "Reels feed",
       "explore" to "Explore",
-      "story-tray" to "Stories",
+      "story-feed" to "Story tray",
       "feed" to "Home feed"
     ),
     "youtube" to mapOf(

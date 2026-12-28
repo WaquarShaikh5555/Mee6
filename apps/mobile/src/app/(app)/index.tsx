@@ -254,9 +254,6 @@ export default function HomeScreen() {
               {todayCount === 1 ? 'time you stepped away' : 'times you stepped away'}
             </Text>
           </View>
-          <Text variant="caption" tone="tertiary">
-            Counted on this phone. Nothing is uploaded.
-          </Text>
         </Card>
       </FadeIn>
 

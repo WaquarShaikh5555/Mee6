@@ -115,5 +115,10 @@
   "0.16.3": [
     "Manual Double Print passes work again — the page-order files it makes were reported missing.",
     "Fixes the “The file to print is missing” error."
+  ],
+  "0.16.4": [
+    "Focus Mode: Explore, Reels and Stories no longer close your DMs or the whole app; Story tray now works.",
+    "The app icon has a light background, matching the app.",
+    "Removed the “Counted on this phone” line from Home."
   ]
 }

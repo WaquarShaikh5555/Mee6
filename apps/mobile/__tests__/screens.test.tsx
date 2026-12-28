@@ -221,7 +221,7 @@ describe('app screens', () => {
     expect(await screen.findByText('Waquar', undefined, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText('Focus Mode')).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
-    expect(screen.getByText('Counted on this phone. Nothing is uploaded.')).toBeTruthy();
+    expect(screen.queryByText('Counted on this phone. Nothing is uploaded.')).toBeNull();
     expect(screen.getByText('Signed in as waquar@example.com')).toBeTruthy();
 
     // The build's own progress does not belong on a screen a user looks at.
