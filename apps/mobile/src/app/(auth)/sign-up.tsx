@@ -7,6 +7,7 @@ import { GoogleSignInButton } from '@/auth/GoogleSignInButton';
 import {
   hasErrors,
   passwordStrength,
+  validateCode,
   validateSignUp,
   type FieldErrors,
 } from '@/auth/validation';
@@ -22,25 +23,115 @@ const STRENGTH_LABELS = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'] as const
 export default function SignUpScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { signUp, isSubmitting, error, clearError } = useAuth();
+  const { signUp, completeSignUp, resendSignUpCode, isSubmitting, error, clearError } = useAuth();
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
+  // Two steps: the account is created, then the emailed code confirms it.
+  const [step, setStep] = useState<'details' | 'code'>('details');
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const strength = passwordStrength(password);
 
   async function submit() {
     clearError();
+    setNotice(null);
     const errors = validateSignUp({ displayName, email, password });
     setFieldErrors(errors);
     if (hasErrors(errors)) return;
 
-    const ok = await signUp({ displayName, email, password });
-    if (ok) {
+    const outcome = await signUp({ displayName, email, password });
+    if (outcome === 'signed-in') {
       router.replace('/');
+    } else if (outcome === 'code-sent') {
+      setCode('');
+      setStep('code');
+      setNotice(`We emailed a code to ${email.trim()}. It is valid for one hour.`);
     }
+  }
+
+  async function confirmCode() {
+    clearError();
+    const problem = validateCode(code);
+    setCodeError(problem);
+    if (problem) return;
+
+    const ok = await completeSignUp({ email, code });
+    if (ok) router.replace('/');
+  }
+
+  async function resend() {
+    clearError();
+    const sent = await resendSignUpCode(email);
+    setNotice(sent ? 'A new code is on its way.' : null);
+  }
+
+  if (step === 'code') {
+    return (
+      <Screen>
+        <ScreenHeader title="Confirm your email" back />
+
+        <View style={{ gap: theme.space.sm, paddingVertical: theme.space.xl }}>
+          <Text variant="title2">Enter your code</Text>
+          <Text variant="body" tone="secondary">
+            {notice ?? `We emailed a code to ${email.trim()}.`}
+          </Text>
+          <Text variant="caption" tone="tertiary">
+            Did not arrive? Check spam, or ask for a new one.
+          </Text>
+        </View>
+
+        <View style={{ gap: theme.space.lg }}>
+          <TextField
+            label="Code"
+            value={code}
+            onChangeText={(value) => {
+              setCode(value);
+              setCodeError(undefined);
+            }}
+            error={codeError}
+            placeholder="123456"
+            keyboardType="number-pad"
+            maxLength={10}
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            returnKeyType="go"
+            onSubmitEditing={confirmCode}
+          />
+
+          {error ? (
+            <View
+              style={{
+                backgroundColor: theme.colors.dangerSubtle,
+                borderRadius: theme.radius.md,
+                padding: theme.space.md,
+              }}
+            >
+              <Text variant="footnote" tone="danger" accessibilityLiveRegion="polite">
+                {error}
+              </Text>
+            </View>
+          ) : null}
+
+          <Button label="Confirm email" onPress={confirmCode} loading={isSubmitting} />
+          <Button label="Send a new code" variant="ghost" onPress={resend} disabled={isSubmitting} />
+          <Button
+            label="Use a different email"
+            variant="ghost"
+            onPress={() => {
+              clearError();
+              setNotice(null);
+              setStep('details');
+            }}
+          />
+        </View>
+      </Screen>
+    );
   }
 
   return (

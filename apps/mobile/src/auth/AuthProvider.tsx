@@ -20,6 +20,7 @@ import {
   type SignInCodeInput,
   type SignInInput,
   type SignUpInput,
+  type SignUpOutcome,
 } from './types';
 
 /**
@@ -52,7 +53,13 @@ type AuthContextValue = {
   completeSignIn: (input: SignInCodeInput) => Promise<boolean>;
   /** Returns false when cancelled. */
   signInWithGoogle: () => Promise<boolean>;
-  signUp: (input: SignUpInput) => Promise<boolean>;
+  /**
+   * `code-sent`: the account exists but must confirm with the emailed code.
+   * `signed-in`: the session is set. `failed`: the error is in `error`.
+   */
+  signUp: (input: SignUpInput) => Promise<SignUpOutcome>;
+  completeSignUp: (input: SignInCodeInput) => Promise<boolean>;
+  resendSignUpCode: (email: string) => Promise<boolean>;
   signInDemo: () => Promise<boolean>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<boolean>;
@@ -189,8 +196,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [run, step],
   );
   const signUp = useCallback(
-    (input: SignUpInput) => run(() => service.signUp(input)),
+    async (input: SignUpInput): Promise<SignUpOutcome> => {
+      let awaitingCode = false;
+      const ok = await run(async () => {
+        try {
+          return await service.signUp(input);
+        } catch (caught) {
+          if (caught instanceof AuthError && caught.code === 'email-confirmation-required') {
+            awaitingCode = true;
+          }
+          throw caught;
+        }
+      });
+      if (awaitingCode) {
+        setError(null);
+        return 'code-sent';
+      }
+      return ok ? 'signed-in' : 'failed';
+    },
     [run],
+  );
+
+  const completeSignUp = useCallback(
+    (input: SignInCodeInput) => run(() => service.completeSignUp(input)),
+    [run],
+  );
+
+  const resendSignUpCode = useCallback(
+    (email: string) =>
+      step(async () => {
+        await service.resendSignUpCode(email);
+        return true;
+      }),
+    [step],
   );
   const signInDemo = useCallback(async () => {
     // Only meaningful offline; in API mode this would mint a local session the
@@ -284,6 +322,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSignIn,
       signInWithGoogle,
       signUp,
+      completeSignUp,
+      resendSignUpCode,
       signInDemo,
       signOut,
       requestPasswordReset,
@@ -300,6 +340,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSignIn,
       signInWithGoogle,
       signUp,
+      completeSignUp,
+      resendSignUpCode,
       signInDemo,
       signOut,
       requestPasswordReset,

@@ -116,6 +116,10 @@
     "Manual Double Print passes work again — the page-order files it makes were reported missing.",
     "Fixes the “The file to print is missing” error."
   ],
+  "0.16.6": [
+    "Creating an account now asks for the code from your email, so you can finish signing up.",
+    "A new code can be sent if the first one does not arrive."
+  ],
   "0.16.5": [
     "Sign-in now sends a code to your email to confirm it is you. Google sign-in is added.",
     "Forgot password is easier to find. Sign out is on the Home screen.",

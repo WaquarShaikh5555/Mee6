@@ -121,6 +121,15 @@ export const demoAuthService: AuthService = {
     await settle(undefined, 400);
   },
 
+  async completeSignUp(): Promise<Session> {
+    // The preview build creates accounts without an emailed code.
+    throw new AuthError('invalid-code', 'Preview accounts do not need a code.');
+  },
+
+  async resendSignUpCode(): Promise<void> {
+    // Nothing is sent in the preview build.
+  },
+
   async completeSignIn(input: SignInCodeInput): Promise<Session> {
     const pending = pendingDemoSignIn;
     if (!pending || pending.email !== input.email.trim().toLowerCase()) {

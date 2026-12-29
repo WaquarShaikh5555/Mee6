@@ -39,6 +39,7 @@ const mockAuth = {
   getUser: jest.fn(),
   resetPasswordForEmail: jest.fn(),
   verifyOtp: jest.fn(),
+  resend: jest.fn(),
   exchangeCodeForSession: jest.fn(),
   updateUser: jest.fn(),
 };
@@ -226,3 +227,44 @@ describe('Continue with Google', () => {
     );
   });
 });
+
+describe('sign-up confirms with the emailed code', () => {
+  it('verifies the sign-up code and returns a session', async () => {
+    mockAuth.verifyOtp.mockResolvedValue({ data: { session: SESSION }, error: null });
+
+    const session = await supabaseAuthService.completeSignUp({
+      email: 'Waquar@Example.com',
+      code: '12345678',
+    });
+
+    expect(mockAuth.verifyOtp).toHaveBeenCalledWith({
+      email: 'waquar@example.com',
+      token: '12345678',
+      type: 'signup',
+    });
+    expect(session.user.email).toBe('waquar@example.com');
+  });
+
+  it('rejects a wrong code with the shared copy', async () => {
+    mockAuth.verifyOtp.mockResolvedValue({
+      data: { session: null },
+      error: { code: 'otp_expired', message: 'Token has expired or is invalid' },
+    });
+
+    await expect(
+      supabaseAuthService.completeSignUp({ email: 'waquar@example.com', code: '000000' }),
+    ).rejects.toMatchObject({ code: 'invalid-code' });
+  });
+
+  it('asks Supabase to send a new sign-up code', async () => {
+    mockAuth.resend.mockResolvedValue({ data: {}, error: null });
+
+    await supabaseAuthService.resendSignUpCode(' Waquar@Example.com ');
+
+    expect(mockAuth.resend).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'waquar@example.com',
+    });
+  });
+});
+

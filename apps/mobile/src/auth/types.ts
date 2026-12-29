@@ -33,6 +33,8 @@ export type Session = {
   expiresAt: string;
 };
 
+export type SignUpOutcome = 'signed-in' | 'code-sent' | 'failed';
+
 export type SignUpInput = {
   displayName: string;
   email: string;
@@ -80,6 +82,10 @@ export type SignInCodeInput = {
 export interface AuthService {
   /** Creates an account and returns a live session. */
   signUp(input: SignUpInput): Promise<Session>;
+  /** Confirms a new account with the code emailed by `signUp`. */
+  completeSignUp(input: SignInCodeInput): Promise<Session>;
+  /** Emails a new code for an account that has not confirmed yet. */
+  resendSignUpCode(email: string): Promise<void>;
   /**
    * Sign-in is two steps, and the second is what proves the email address:
    *  1. `beginSignIn` checks the password and emails a one-time code to the

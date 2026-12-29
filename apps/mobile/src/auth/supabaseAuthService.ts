@@ -212,6 +212,31 @@ export const supabaseAuthService: AuthService = {
     if (codeError) throw toAuthError(codeError);
   },
 
+  async completeSignUp(input: SignInCodeInput): Promise<Session> {
+    const client = getSupabaseClient();
+
+    const { data, error } = await client.auth.verifyOtp({
+      email: input.email.trim().toLowerCase(),
+      token: input.code.trim(),
+      type: 'signup',
+    });
+
+    if (error || !data.session) {
+      if (error && /network|fetch/i.test(error.message ?? '')) throw toAuthError(error);
+      throw new AuthError('invalid-code', 'That code is not right or has expired. Ask for a new one.');
+    }
+
+    return toSession(client, data.session);
+  },
+
+  async resendSignUpCode(email: string): Promise<void> {
+    const { error } = await getSupabaseClient().auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+    });
+    if (error) throw toAuthError(error);
+  },
+
   async completeSignIn(input: SignInCodeInput): Promise<Session> {
     const client = getSupabaseClient();
 
