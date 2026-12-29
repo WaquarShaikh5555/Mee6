@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shaikh's",
     "slug": "shaikhs",
-    "version": "0.16.6",
+    "version": "0.16.7",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "shaikhs",

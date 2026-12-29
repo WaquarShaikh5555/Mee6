@@ -116,6 +116,10 @@
     "Manual Double Print passes work again — the page-order files it makes were reported missing.",
     "Fixes the “The file to print is missing” error."
   ],
+  "0.16.7": [
+    "The update prompt now appears whenever a new version is out, even if you are signed out or just installed the app.",
+    "The app checks again while it is open, and when you come back to it."
+  ],
   "0.16.6": [
     "Creating an account now asks for the code from your email, so you can finish signing up.",
     "A new code can be sent if the first one does not arrive."
