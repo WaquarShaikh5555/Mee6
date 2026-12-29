@@ -1,5 +1,9 @@
 {
   "_comment": "What the in-app update prompt says, keyed by version. Keep each list to three short lines: this is read on a phone, standing up.",
+  "0.16.8": [
+    "A Pro gift from the owner now pops up the next time you open the app.",
+    "The update prompt lists only what was fixed in this version."
+  ],
   "0.15.2": [
     "A page that was cropped for viewing keeps its full sheet now — the cut never reached the printed page.",
     "Merge, split, delete and rearrange keep every page's text and pictures (the 0.15.1 fix, finished properly)."

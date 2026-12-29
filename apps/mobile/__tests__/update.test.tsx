@@ -264,7 +264,9 @@ describe('the update card', () => {
       );
     });
 
-    expect(screen.getByText("Shaikh's 0.9.0 is ready")).toBeTruthy();
+    expect(screen.getByText('Fixes')).toBeTruthy();
+    expect(screen.queryByText(/is ready/)).toBeNull();
+    expect(screen.queryByText(/new features|improvements/i)).toBeNull();
     expect(screen.getByText(/You have 0\.8\.0/)).toBeTruthy();
     expect(screen.getByText('Updates install from inside the app.')).toBeTruthy();
   });
