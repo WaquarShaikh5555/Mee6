@@ -26,13 +26,6 @@ No account, no queue, no upload. The original is never modified — every tool w
 Everything in **Edit**, **Optimise**, **Secure** and **Convert** is free except eleven occasional
 tools, which need one short ad to open for 48 hours. No banners anywhere, and none in Focus Mode.
 
-## Your account, from your phone
-
-Settings → Owner → **People**. See every account, who has Pro, who is paused, and when each
-person last opened the app. Grant or remove Pro, pause or restore an account, and make someone
-else an owner — without touching code or a dashboard. Every change is recorded and shown on the
-same screen, and the database refuses anything that would lock you out of your own app.
-
 ## Inside this repository
 
 | | |
