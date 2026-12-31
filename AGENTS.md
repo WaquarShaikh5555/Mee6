@@ -1,5 +1,7 @@
 # Agent guide
 
+**Before any work, read [HANDOFF.md](HANDOFF.md)** for the current state and open items. Update it at the end of every task that changes the project.
+
 This repository ships **Shaikh's**, an Android app (`apps/mobile`), and carries the
 **mobile-engineering skill library** that was used to build it. Before touching the app, read
 [docs/ENGINEERING.md](docs/ENGINEERING.md): it states the conventions, the two build rules that
