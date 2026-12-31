@@ -62,6 +62,8 @@ async function editionOf(): Promise<Edition> {
 export function useUpdate() {
   const [phase, setPhase] = useState<UpdatePhase>({ status: 'idle' });
   const [dismissed, setDismissed] = useState(false);
+  /** The version the person said "Later" to. A newer one still gets a prompt. */
+  const dismissedVersion = useRef<string | null>(null);
   const busy = useRef(false);
   const download = useRef<string | null>(null);
   /** Chosen at check time; re-deriving it later could pick another edition. */
@@ -88,6 +90,8 @@ export function useUpdate() {
 
       const installed = installedVersion();
       if (!isNewer(info.version, installed)) return;
+      // Said "Later" to this exact version already: stay quiet until a newer one.
+      if (dismissedVersion.current === info.version) return;
 
       // The small build for this phone *and this edition*, decided once and
       // carried through the whole flow so the size shown is the size
@@ -97,6 +101,7 @@ export function useUpdate() {
       if (!pkg) return;
 
       chosen.current = pkg;
+      setDismissed(false);
       setPhase({ status: 'available', info, installed, pkg });
     } catch {
       // Offline, or the feed is not there yet: nothing to say, nothing to break.
@@ -187,6 +192,9 @@ export function useUpdate() {
   }, [phase, start]);
 
   const later = useCallback(() => {
+    if (phase.status !== 'idle' && phase.status !== 'checking') {
+      dismissedVersion.current = phase.info.version;
+    }
     setDismissed(true);
 
     // A download that was never installed is 63 MB of nothing.
@@ -194,7 +202,7 @@ export function useUpdate() {
       void discardDownload(download.current);
       download.current = null;
     }
-  }, []);
+  }, [phase]);
 
   // Nothing to do once it is dismissed.
   useEffect(() => {

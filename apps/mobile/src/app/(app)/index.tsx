@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { useFocus } from '@/focus/FocusProvider';
 import { Badge } from '@/ui/Badge';
+import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { FadeIn, STAGGER_MS } from '@/ui/motion';
 import { Screen } from '@/ui/Screen';
@@ -22,7 +23,7 @@ function greeting(): string {
 export default function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { user, isDemoMode } = useAuth();
+  const { user, isDemoMode, signOut, isSubmitting } = useAuth();
   const { enabled: focusEnabled, blockedSectionCount, todayCount } = useFocus();
 
   return (
@@ -254,9 +255,6 @@ export default function HomeScreen() {
               {todayCount === 1 ? 'time you stepped away' : 'times you stepped away'}
             </Text>
           </View>
-          <Text variant="caption" tone="tertiary">
-            Counted on this phone. Nothing is uploaded.
-          </Text>
         </Card>
       </FadeIn>
 
@@ -269,6 +267,20 @@ export default function HomeScreen() {
             Preview build · accounts are stored on this device only.
           </Text>
         ) : null}
+        <View style={{ paddingTop: theme.space.md }}>
+          <Button
+            label="Sign out"
+            variant="secondary"
+            icon="log-out-outline"
+            loading={isSubmitting}
+            onPress={() =>
+              Alert.alert('Sign out?', 'You can sign back in any time with Google or your email.', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+              ])
+            }
+          />
+        </View>
       </FadeIn>
     </Screen>
   );

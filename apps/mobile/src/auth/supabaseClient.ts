@@ -78,6 +78,9 @@ export function getSupabaseClient(): SupabaseClient {
       autoRefreshToken: true,
       // A native app has no address bar for the SDK to read a session out of.
       detectSessionInUrl: false,
+      // Authorisation code + PKCE: Google's return carries a short-lived code,
+      // never tokens in the URL.
+      flowType: 'pkce',
     },
   });
 

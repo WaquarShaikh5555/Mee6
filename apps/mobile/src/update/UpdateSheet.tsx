@@ -118,7 +118,7 @@ export function UpdateSheet({
                 ? 'That did not work'
                 : phase.status === 'permission'
                   ? 'One setting first'
-                  : `Shaikh's ${info.version} is ready`}
+                  : 'Fixes'}
             </Text>
 
             <Text variant="footnote" tone="secondary">
@@ -208,7 +208,7 @@ export function UpdateSheet({
                 ))
               ) : (
                 <Text variant="callout" tone="secondary">
-                  A newer build with fixes and improvements.
+                  A newer build with fixes.
                 </Text>
               )}
 

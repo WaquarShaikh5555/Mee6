@@ -20,6 +20,7 @@ import {
   type AuthUser,
   type Session,
   type ResetPasswordInput,
+  type SignInCodeInput,
   type SignInInput,
   type SignUpInput,
 } from './types';
@@ -70,6 +71,11 @@ function settle<T>(value: T, ms = 450): Promise<T> {
   });
 }
 
+/** The one code the preview accepts. Shown on the sign-in screen. */
+export const DEMO_CODE = '123456';
+
+let pendingDemoSignIn: { email: string; code: string } | null = null;
+
 export const demoAuthService: AuthService = {
   async signUp(input: SignUpInput): Promise<Session> {
     const emailError = validateEmail(input.email);
@@ -97,7 +103,7 @@ export const demoAuthService: AuthService = {
     return settle(persistSession(toSession(user)));
   },
 
-  async signIn(input: SignInInput): Promise<Session> {
+  async beginSignIn(input: SignInInput): Promise<void> {
     const email = input.email.trim().toLowerCase();
     const accounts = await readAccounts();
     const account = accounts.find((candidate) => candidate.email === email);
@@ -110,8 +116,41 @@ export const demoAuthService: AuthService = {
       );
     }
 
-    // Demo mode: the password is intentionally not verified. See file header.
+    // Preview build: no mail is sent, so the code is fixed and shown in the copy.
+    pendingDemoSignIn = { email, code: DEMO_CODE };
+    await settle(undefined, 400);
+  },
+
+  async completeSignUp(): Promise<Session> {
+    // The preview build creates accounts without an emailed code.
+    throw new AuthError('invalid-code', 'Preview accounts do not need a code.');
+  },
+
+  async resendSignUpCode(): Promise<void> {
+    // Nothing is sent in the preview build.
+  },
+
+  async completeSignIn(input: SignInCodeInput): Promise<Session> {
+    const pending = pendingDemoSignIn;
+    if (!pending || pending.email !== input.email.trim().toLowerCase()) {
+      throw new AuthError('invalid-code', 'Ask for a new code and try again.');
+    }
+    if (input.code.trim() !== pending.code) {
+      throw new AuthError('invalid-code', 'That code is not right. Check the email and try again.');
+    }
+
+    pendingDemoSignIn = null;
+    const accounts = await readAccounts();
+    const account = accounts.find((candidate) => candidate.email === pending.email);
+    if (!account) {
+      throw new AuthError('invalid-credentials', 'No account found with that email.');
+    }
     return settle(persistSession(toSession(account)));
+  },
+
+  async signInWithGoogle(): Promise<Session | null> {
+    // Google needs the Supabase build; the preview has no identity provider.
+    throw new AuthError('unknown', 'Google sign-in needs a connected account.');
   },
 
   async signOut(): Promise<void> {
@@ -168,5 +207,7 @@ export async function signInWithDemoAccount(): Promise<Session> {
       // Falls through to sign-in if a race created it first.
     }
   }
-  return demoAuthService.signIn({ email, password: DEMO_ACCOUNT.password });
+  const account = (await readAccounts()).find((candidate) => candidate.email === email);
+  if (!account) throw new AuthError('invalid-credentials', 'Demo account is missing.');
+  return settle(persistSession(toSession(account)));
 }

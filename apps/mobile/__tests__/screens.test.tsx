@@ -127,7 +127,7 @@ describe('auth screens', () => {
   it('sign-in shows field errors before calling the network', async () => {
     await renderScreen(<SignInScreen />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue with email' }));
 
     expect(await screen.findByText('Enter your email address.')).toBeTruthy();
     expect(screen.getByText('Enter your password.')).toBeTruthy();
@@ -138,7 +138,7 @@ describe('auth screens', () => {
 
     await fireEvent.changeText(await screen.findByPlaceholderText('you@example.com'), 'ghost@example.com');
     await fireEvent.changeText(screen.getByPlaceholderText('Your password'), 'shaikhs2026');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue with email' }));
 
     expect(
       await screen.findByText('No account found with that email. Create one first.', undefined, {
@@ -221,7 +221,7 @@ describe('app screens', () => {
     expect(await screen.findByText('Waquar', undefined, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText('Focus Mode')).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
-    expect(screen.getByText('Counted on this phone. Nothing is uploaded.')).toBeTruthy();
+    expect(screen.queryByText('Counted on this phone. Nothing is uploaded.')).toBeNull();
     expect(screen.getByText('Signed in as waquar@example.com')).toBeTruthy();
 
     // The build's own progress does not belong on a screen a user looks at.

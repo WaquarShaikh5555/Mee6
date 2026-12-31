@@ -78,3 +78,11 @@ export function passwordStrength(value: string): number {
   if (/[^a-zA-Z0-9]/.test(value)) score += 1;
   return Math.min(score, 4);
 }
+
+/** The one-time code from the sign-in email: 6 to 10 digits, nothing else. */
+export function validateCode(value: string): string | undefined {
+  const digits = value.trim();
+  if (!digits) return 'Enter the code from the email.';
+  if (!/^\d{6,10}$/.test(digits)) return 'The code is numbers only, usually 6 or 8 digits.';
+  return undefined;
+}

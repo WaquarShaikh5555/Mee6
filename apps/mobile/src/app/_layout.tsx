@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { FocusProvider } from '@/focus/FocusProvider';
+import { GiftGate } from '@/gifts/GiftGate';
 import { ThemeProvider, useTheme, useThemeController } from '@/theme/ThemeProvider';
 import { UpdateGate } from '@/update/UpdateGate';
 import { Text } from '@/ui/Text';
@@ -64,6 +65,7 @@ function RootNavigator() {
       {/* Above the navigator, so it can appear the moment the app is usable
           and stay put while someone reads it. */}
       <UpdateGate />
+      <GiftGate />
     </>
   );
 }

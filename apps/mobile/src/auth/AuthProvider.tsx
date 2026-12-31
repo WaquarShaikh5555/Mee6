@@ -17,8 +17,10 @@ import {
   AuthError,
   type AuthService,
   type Session,
+  type SignInCodeInput,
   type SignInInput,
   type SignUpInput,
+  type SignUpOutcome,
 } from './types';
 
 /**
@@ -45,8 +47,19 @@ type AuthContextValue = {
   error: string | null;
   /** True while the app runs on the local demo service. Surfaced in the UI. */
   isDemoMode: boolean;
-  signIn: (input: SignInInput) => Promise<boolean>;
-  signUp: (input: SignUpInput) => Promise<boolean>;
+  /** Step 1 of sign-in: checks the password and emails a code. True when sent. */
+  beginSignIn: (input: SignInInput) => Promise<boolean>;
+  /** Step 2: verifies the emailed code and signs in. */
+  completeSignIn: (input: SignInCodeInput) => Promise<boolean>;
+  /** Returns false when cancelled. */
+  signInWithGoogle: () => Promise<boolean>;
+  /**
+   * `code-sent`: the account exists but must confirm with the emailed code.
+   * `signed-in`: the session is set. `failed`: the error is in `error`.
+   */
+  signUp: (input: SignUpInput) => Promise<SignUpOutcome>;
+  completeSignUp: (input: SignInCodeInput) => Promise<boolean>;
+  resendSignUpCode: (email: string) => Promise<boolean>;
   signInDemo: () => Promise<boolean>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<boolean>;
@@ -137,13 +150,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const signIn = useCallback(
-    (input: SignInInput) => run(() => service.signIn(input)),
+  /**
+   * Steps that do not end in a session (sending the code, cancelling Google)
+   * share the same loading and error handling as `run`, without touching the
+   * session state.
+   */
+  const step = useCallback(async (action: () => Promise<boolean>): Promise<boolean> => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      return await action();
+    } catch (caught) {
+      setError(
+        caught instanceof AuthError
+          ? caught.message
+          : 'Something went wrong. Check your connection and try again.',
+      );
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, []);
+
+  const beginSignIn = useCallback(
+    (input: SignInInput) =>
+      step(async () => {
+        await service.beginSignIn(input);
+        return true;
+      }),
+    [step],
+  );
+
+  const completeSignIn = useCallback(
+    (input: SignInCodeInput) => run(() => service.completeSignIn(input)),
     [run],
   );
+
+  const signInWithGoogle = useCallback(
+    () =>
+      step(async () => {
+        const session = await service.signInWithGoogle();
+        if (!session) return false;
+        return run(async () => session);
+      }),
+    [run, step],
+  );
   const signUp = useCallback(
-    (input: SignUpInput) => run(() => service.signUp(input)),
+    async (input: SignUpInput): Promise<SignUpOutcome> => {
+      let awaitingCode = false;
+      const ok = await run(async () => {
+        try {
+          return await service.signUp(input);
+        } catch (caught) {
+          if (caught instanceof AuthError && caught.code === 'email-confirmation-required') {
+            awaitingCode = true;
+          }
+          throw caught;
+        }
+      });
+      if (awaitingCode) {
+        setError(null);
+        return 'code-sent';
+      }
+      return ok ? 'signed-in' : 'failed';
+    },
     [run],
+  );
+
+  const completeSignUp = useCallback(
+    (input: SignInCodeInput) => run(() => service.completeSignUp(input)),
+    [run],
+  );
+
+  const resendSignUpCode = useCallback(
+    (email: string) =>
+      step(async () => {
+        await service.resendSignUpCode(email);
+        return true;
+      }),
+    [step],
   );
   const signInDemo = useCallback(async () => {
     // Only meaningful offline; in API mode this would mint a local session the
@@ -233,8 +318,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isSubmitting,
       error,
       isDemoMode: service === demoAuthService,
-      signIn,
+      beginSignIn,
+      completeSignIn,
+      signInWithGoogle,
       signUp,
+      completeSignUp,
+      resendSignUpCode,
       signInDemo,
       signOut,
       requestPasswordReset,
@@ -247,8 +336,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       isSubmitting,
       error,
-      signIn,
+      beginSignIn,
+      completeSignIn,
+      signInWithGoogle,
       signUp,
+      completeSignUp,
+      resendSignUpCode,
       signInDemo,
       signOut,
       requestPasswordReset,

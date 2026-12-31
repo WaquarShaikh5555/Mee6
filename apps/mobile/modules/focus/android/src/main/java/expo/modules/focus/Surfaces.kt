@@ -29,19 +29,23 @@ object Surfaces {
 
   /** Sections of the catalog whose views we can recognise today. */
   private val TOKENS: Map<String, Map<String, List<String>>> = mapOf(
+    // Tab ids (explore_tab, home_tab, spotlight tab) are deliberately absent:
+    // they live in the navigation bar, which every screen shows. See NAV_BAND.
     "instagram" to mapOf(
       // Instagram calls Reels "clips" internally.
       "reels" to listOf("clips_viewer", "clips_swipe", "reel_viewer", "clips_media"),
-      "explore" to listOf("explore_tab", "explore_grid", "explore_fragment"),
+      "explore" to listOf("explore_grid", "explore_fragment"),
+      "story-feed" to listOf("story_tray", "story_ring"),
       "feed" to listOf("feed_timeline", "main_feed", "newsfeed", "feed_recycler", "row_feed")
     ),
     "youtube" to mapOf(
       "shorts" to listOf("reel_watch_fragment", "reel_player", "reel_recycler", "shorts_fragment"),
-      "home" to listOf("home_tab", "browse_fragment")
+      "home" to listOf("browse_fragment")
     ),
     "snapchat" to mapOf(
       "camera" to listOf("camera_container", "camera_view", "camera_page", "camera_surface"),
-      "spotlight" to listOf("spotlight")
+      "spotlight" to listOf("spotlight_viewer", "spotlight_feed", "spotlight_fragment"),
+      "stories" to listOf("story_viewer", "stories_fragment")
     ),
     // TikTok's For You and Following tabs are the same layout with a different
     // selected tab, and its ids change with every release.
@@ -57,6 +61,14 @@ object Surfaces {
   )
 
   private const val MAX_NODES = 900
+
+  /**
+   * The bottom band of the screen is the app's navigation bar. Its tabs are on
+   * every screen, so a tab id says what the app is showing only in the sense
+   * that the app is open. Nodes that start in this band are not evidence and
+   * are skipped with their children.
+   */
+  private const val NAV_BAND = 0.88f
 
   /**
    * Everything read from one screen.
@@ -87,6 +99,13 @@ object Surfaces {
       val node = queue.removeFirst()
       visited++
 
+      if (screenHeight > 0) {
+        node.getBoundsInScreen(bounds)
+        if (bounds.top >= screenHeight * NAV_BAND) continue
+      }
+
+      // View ids only. Content descriptions are free text (captions, alt text,
+      // names), so matching them would fire on things a person merely wrote.
       node.viewIdResourceName?.let { id ->
         val name = id.substringAfterLast('/')
         if (name.isNotEmpty()) {
@@ -94,15 +113,10 @@ object Surfaces {
           tokens.add(key)
 
           if (screenHeight > 0) {
-            node.getBoundsInScreen(bounds)
             val ratio = bounds.height().toFloat() / screenHeight.toFloat()
             if (ratio > (heights[key] ?: 0f)) heights[key] = ratio
           }
         }
-      }
-
-      node.contentDescription?.toString()?.let { description ->
-        if (description.isNotEmpty()) tokens.add(description.lowercase())
       }
 
       for (index in 0 until node.childCount) {
